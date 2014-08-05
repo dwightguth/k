@@ -77,9 +77,6 @@ public class ParseRulesFilter extends ParseForestTransformer {
             Sentence st = (Sentence) JavaClassesFactory.getTerm((Element) xmlTerm);
             assert st.getLabel().equals(""); // labels should have been parsed in Basic Parsing
             st.setLabel(ss.getLabel());
-            st.setAttributes(ss.getAttributes());
-            st.setLocation(ss.getLocation());
-            st.setFilename(ss.getFilename());
 
             if (Constants.CONTEXT.equals(ss.getType()))
                 sentence = new org.kframework.kil.Context(st);
