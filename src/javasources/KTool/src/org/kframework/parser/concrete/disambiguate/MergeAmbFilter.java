@@ -79,8 +79,6 @@ public class MergeAmbFilter extends ParseForestTransformer {
 
         if (newchildren.size() > 1) {
             Ambiguity amb2 = new Ambiguity(Sort.K, newchildren);
-            amb2.setLocation(amb.getLocation());
-            amb2.setFilename(amb.getFilename());
             return super.visit(amb2, _);
         } else
             return this.visitNode(newchildren.get(0));

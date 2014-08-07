@@ -56,7 +56,7 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
      * @return the translated term
      */
     private ASTNode transformJavaBackendSpecificTerm(Term term) {
-        return new org.kframework.kil.BackendTerm(term.sort().toFrontEnd(), term.toString());
+        return setAttributes(term, new org.kframework.kil.BackendTerm(term.sort().toFrontEnd(), term.toString()));
     }
 
     @Override
@@ -73,7 +73,12 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
         returnCell.setLabel(label);
         returnCell.setEndLabel(label);
         returnCell.setContents((org.kframework.kil.Term) cell.getContent().accept(this));
-        return returnCell;
+        return setAttributes(cell, returnCell);
+    }
+
+    private ASTNode setAttributes(Term backendKil, ASTNode kil) {
+        kil.getAttributes().putAll(backendKil.getAttributes());
+        return kil;
     }
 
     @Override
@@ -91,7 +96,7 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
         if (cellCollection.hasFrame()) {
             contents.add((org.kframework.kil.Term) cellCollection.frame().accept(this));
         }
-        return new org.kframework.kil.Bag(contents);
+        return setAttributes(cellCollection, new org.kframework.kil.Bag(contents));
     }
 
     @Override
@@ -102,45 +107,45 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
 
     @Override
     public ASTNode transform(KItem kItem) {
-        return new org.kframework.kil.KApp(
+        return setAttributes(kItem, new org.kframework.kil.KApp(
                 (org.kframework.kil.Term) kItem.kLabel().accept(this),
-                (org.kframework.kil.Term) kItem.kList().accept(this));
+                (org.kframework.kil.Term) kItem.kList().accept(this)));
     }
 
     @Override
     public ASTNode transform(KItemProjection kItemProj) {
-        return new org.kframework.kil.KItemProjection(
+        return setAttributes(kItemProj, new org.kframework.kil.KItemProjection(
                 Sort.of(kItemProj.kind().toString()),
-                (org.kframework.kil.Term) kItemProj.term().accept(this));
+                (org.kframework.kil.Term) kItemProj.term().accept(this)));
     }
 
     @Override
     public ASTNode transform(KLabelConstant kLabelConstant) {
-        return org.kframework.kil.KLabelConstant.of(kLabelConstant.label(), context);
+        return setAttributes(kLabelConstant, org.kframework.kil.KLabelConstant.of(kLabelConstant.label(), context));
     }
 
     @Override
     public ASTNode transform(KLabelFreezer kLabelFreezer) {
-        return new org.kframework.kil.FreezerLabel(
-                (org.kframework.kil.Term) kLabelFreezer.term().accept(this));
+        return setAttributes(kLabelFreezer, new org.kframework.kil.FreezerLabel(
+                (org.kframework.kil.Term) kLabelFreezer.term().accept(this)));
     }
 
     @Override
     public ASTNode transform(KLabelInjection kLabelInjection) {
-        return new org.kframework.kil.KInjectedLabel(
-                (org.kframework.kil.Term) kLabelInjection.term().accept(this));
+        return setAttributes(kLabelInjection, new org.kframework.kil.KInjectedLabel(
+                (org.kframework.kil.Term) kLabelInjection.term().accept(this)));
     }
 
     @Override
     public ASTNode transform(KList kList) {
         List<org.kframework.kil.Term> terms = transformTerms(kList);
-        return new org.kframework.kil.KList(terms);
+        return setAttributes(kList, new org.kframework.kil.KList(terms));
     }
 
     @Override
     public ASTNode transform(KSequence kSequence) {
         List<org.kframework.kil.Term> terms = transformTerms(kSequence);
-        return new org.kframework.kil.KSequence(terms);
+        return setAttributes(kSequence, new org.kframework.kil.KSequence(terms));
     }
 
     private List<org.kframework.kil.Term> transformTerms(KCollection kCollection) {
@@ -165,10 +170,10 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
         for (Term term : set.baseTerms()) {
             baseTerms.add((org.kframework.kil.Term) term.accept(this));
         }
-        return new SetBuiltin(
+        return setAttributes(set, new SetBuiltin(
                 context.dataStructureSortOf(DataStructureSort.DEFAULT_SET_SORT),
                 baseTerms,
-                elements);
+                elements));
     }
 
 
@@ -186,8 +191,8 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
         for (Term entry : builtinList.elementsRight()) {
             elementsRight.add((org.kframework.kil.Term)entry.accept(this));
         }
-        return ListBuiltin.of(context.dataStructureSortOf(DataStructureSort.DEFAULT_LIST_SORT),
-                baseTerms, elementsLeft, elementsRight);
+        return setAttributes(builtinList, ListBuiltin.of(context.dataStructureSortOf(DataStructureSort.DEFAULT_LIST_SORT),
+                baseTerms, elementsLeft, elementsRight));
     }
 
     @Override
@@ -206,15 +211,15 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
         for (Term term : map.baseTerms()) {
             baseTerms.add((org.kframework.kil.Term) term.accept(this));
         }
-        return new MapBuiltin(
+        return setAttributes(map, new MapBuiltin(
                 context.dataStructureSortOf(DataStructureSort.DEFAULT_MAP_SORT),
                 baseTerms,
-                elements);
+                elements));
     }
 
     @Override
     public ASTNode transform(Token token) {
-        return org.kframework.kil.Token.kAppOf(token.sort().toFrontEnd(), token.value());
+        return setAttributes(token, org.kframework.kil.Token.kAppOf(token.sort().toFrontEnd(), token.value()));
     }
 
     @Override
@@ -223,7 +228,7 @@ public class BackendJavaKILtoKILTransformer implements Transformer {
         ASTNode node = new org.kframework.kil.Variable(variable.name(), variable.sort().toFrontEnd());
 //        System.out.println("NODE: "+node.toString());
 //        System.out.println("**********VARIABLE"+ variable.name()+"->"+variable.sort());
-        return node;
+        return setAttributes(variable, node);
     }
 
     @Override
