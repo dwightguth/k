@@ -1,5 +1,6 @@
 // Copyright (c) 2013-2014 K Team. All Rights Reserved.
-require "modules/substitution.k"
+require "modules/substitution-java.k"
+require "modules/pattern-matching-java.k"
 
 /*!
 \title{FUN --- Untyped --- Substitution}
@@ -150,6 +151,7 @@ module FUN-UNTYPED
   imports FUN-UNTYPED-SYNTAX
   imports FUN-UNTYPED-MACROS
   imports SUBSTITUTION
+  imports PATTERN-MATCHING
 
   configuration <T color="yellow">
                   <k color="green"> $PGM:Exp </k>
