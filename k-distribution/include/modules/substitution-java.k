@@ -4,6 +4,8 @@ require "k-prelude.k"
 module SUBSTITUTION
   imports MAP
 
+  syntax Variable //sort declaration used by substitution hook
+
   syntax K ::= K "[" K "/" K "]"  [function, hook(Substitution:userSubstitution), impure]
   syntax K ::= K "[" Map "]" [function]
   syntax Set ::= freeVariables(KList)  [function, hook(Substitution:freeVariables), latex({\it FV}({#1})), impure]
