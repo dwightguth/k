@@ -2,7 +2,7 @@
 require "modules/pattern-matching-java.k"
 
 module TEST
-  imports MY-PATTERN-MATCHING
+  imports PATTERN-MATCHING
 
   syntax Variable ::= Name
   syntax Name ::= Token{"x0"} | Token{"x1"} | Token{"x2"}
