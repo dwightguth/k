@@ -99,6 +99,7 @@ interleaved) orders.
   syntax Exp ::= Val
                | Exp Exp              [left, strict]
                | "(" Exp ")"          [bracket]
+  syntax Variable ::= Id
   syntax KResult ::= Val
 
 //@ \section{$\beta$-reduction}
