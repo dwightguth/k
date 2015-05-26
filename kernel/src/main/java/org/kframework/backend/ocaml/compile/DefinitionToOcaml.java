@@ -1,3 +1,4 @@
+// Copyright (c) 2014-2015 K Team. All Rights Reserved.
 package org.kframework.backend.ocaml.compile;
 
 import com.google.common.collect.BiMap;
@@ -241,13 +242,26 @@ public class DefinitionToOcaml {
     private Module mainModule;
 
     public String convert(CompiledDefinition def) {
-        ModuleTransformer convertLookups = ModuleTransformer.fromSentenceTransformer(new ConvertDataStructureToLookup(def.executionModule())::convert, "convert data structures to lookups");
-        Function1<Module, Module> generatePredicates = func(new GenerateSortPredicates(def.kompiledDefinition)::gen);
-        ModuleTransformer liftToKSequence = ModuleTransformer.fromSentenceTransformer(new LiftToKSequence()::convert, "lift K into KSequence");
-        Function1<Module, Module> pipeline = convertLookups
-                .andThen(generatePredicates)
-                .andThen(liftToKSequence);
+        ConvertDataStructureToLookup cdstl;
+        ModuleTransformer convertLookups, liftToKSequence;
+        Function1<Module, Module> pipeline;
+        LiftToKSequence ltks;
+        GenerateSortPredicates gsp;
+        String clDs, ltksDs;
+
+        clDs   = "convert data structures to lookups";
+        ltksDs = "lift K into KSequence";
+
+        cdstl = new ConvertDataStructureToLookup(def.executionModule());
+        gsp   = new GenerateSortPredicates(def.kompiledDefinition);
+        ltks  = new LiftToKSequence();
+
+        convertLookups  = ModuleTransformer.fromSentenceTransformer(cdstl::convert, clDs);
+        liftToKSequence = ModuleTransformer.fromSentenceTransformer(ltks::convert,  ltksDs);
+
+        pipeline = convertLookups.andThen(func(gsp::gen)).andThen(liftToKSequence);
         mainModule = pipeline.apply(def.executionModule());
+
         return convert();
     }
 

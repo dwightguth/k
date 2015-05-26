@@ -1,3 +1,5 @@
+// Copyright (c) 2015 K Team. All Rights Reserved.
+
 package org.kframework.kore.compile;
 
 import org.kframework.attributes.Att;
@@ -10,6 +12,7 @@ import org.kframework.kil.Attribute;
 import org.kframework.kore.Assoc;
 import org.kframework.kore.K;
 import org.kframework.kore.KApply;
+import org.kframework.kore.KLabel;
 import org.kframework.kore.KRewrite;
 import org.kframework.kore.KVariable;
 import org.kframework.utils.errorsystem.KEMException;
@@ -28,8 +31,6 @@ import static org.kframework.kore.KORE.*;
  * Created by dwightguth on 5/12/15.
  */
 public class ConvertDataStructureToLookup {
-
-
     private Set<KApply> state = new HashSet<>();
     private Set<KVariable> vars = new HashSet<>();
 
@@ -68,7 +69,7 @@ public class ConvertDataStructureToLookup {
                 context.att());
     }
 
-    void gatherVars(K term) {
+    public void gatherVars(K term) {
         new VisitKORE() {
             @Override
             public Void apply(KVariable v) {
@@ -78,7 +79,7 @@ public class ConvertDataStructureToLookup {
         }.apply(term);
     }
 
-    K addSideCondition(K requires) {
+    public K addSideCondition(K requires) {
         Optional<KApply> sideCondition = state.stream().reduce(BooleanUtils::and);
         if (!sideCondition.isPresent()) {
             return requires;
@@ -90,7 +91,7 @@ public class ConvertDataStructureToLookup {
     }
 
     private int counter = 0;
-    KVariable newDotVariable() {
+    public KVariable newDotVariable() {
         KVariable newLabel;
         do {
             newLabel = KVariable("_" + (counter++));
@@ -99,63 +100,101 @@ public class ConvertDataStructureToLookup {
         return newLabel;
     }
 
-    K transform(K term) {
+    //TODO(taktoa): abstract out into separate class? fix line lengths
+    private KEMException unsupportedSetCollectionError(KApply k) {
+        return KEMException.internalError("Unsupported collection type: Set", k);
+    }
+
+    private KEMException unsupportedListCollectionError(KApply k) {
+        return KEMException.internalError("Unsupported collection type: List", k);
+    }
+
+    private KEMException associativeMapMatchingError(K component, KVariable frame, KApply k) {
+        return KEMException.internalError("Unsupported associative matching on Map. Found variables " + component + " and " + frame, k);
+    }
+
+    private KEMException unexpectedMapElementArityError(KApply kapp) {
+        return KEMException.internalError("Unexpected arity of map element: " + kapp.klist().size(), kapp);
+    }
+
+    private KEMException unexpectedMapTermError(KApply kapp) {
+        return KEMException.internalError("Unexpected term in map, not a map element.", kapp);
+    }
+
+    private void checkIfList(Att att, KApply k) {
+        if(! att.contains(Attribute.COMMUTATIVE_KEY)) {
+            throw unsupportedListCollectionError(k);
+        }
+    }
+
+    private void checkIfSet(Att att, KApply k) {
+        if(att.contains(Attribute.IDEMPOTENT_KEY)) {
+            throw unsupportedSetCollectionError(k);
+        }
+    }
+
+    private void checkMapTerm(KApply kapp, KApply k) {
+        KLabel a = kapp.klabel();
+        KLabel b = KLabel(m.attributesFor().apply(k.klabel()).<String>get("element").get());
+        if(! a.equals(b)) {
+            throw unexpectedMapTermError(kapp);
+        }
+    }
+
+    private void checkMapArity(KApply kapp) {
+        if(kapp.klist().size() != 2) {
+            throw unexpectedMapElementArityError(kapp);
+        }
+    }
+
+    private void checkAssocMap(K component, KVariable frame, KApply k) {
+        if(frame != null)
+            throw associativeMapMatchingError(component, frame, k);
+    }
+
+    //TODO(taktoa): rename a and b to sane names
+    private void addStateMatchLabel(K a, K b) {
+        state.add(KApply(KLabel("#match"), a, b));
+    }
+
+    public K transform(K term) {
         return new TransformKORE() {
             @Override
             public K apply(KApply k) {
                 Att att = m.attributesFor().apply(k.klabel());
-                if (att.contains(Attribute.ASSOCIATIVE_KEY)) {
-                    List<K> components = Assoc.flatten(k.klabel(), k.klist().items(), m);
-                    if (att.contains(Attribute.COMMUTATIVE_KEY)) {
-                        if (att.contains(Attribute.IDEMPOTENT_KEY)) {
-                            // Set
-                            throw KEMException.internalError("Unsupported collection type: Set", k);
-                        } else {
-                            //TODO(dwightguth): differentiate Map and Bag
-                            if (rhsOf == null) {
-                                //left hand side
-                                KVariable frame = null;
-                                Map<K, K> elements = new LinkedHashMap<>();
-                                for (K component : components) {
-                                    if (component instanceof KVariable) {
-                                        if (frame != null) {
-                                            throw KEMException.internalError("Unsupported associative matching on Map. Found variables " + component + " and " + frame, k);
-                                        }
-                                        frame = (KVariable) component;
-                                    } else if (component instanceof KApply) {
-                                        KApply kapp = (KApply) component;
-                                        if (kapp.klabel().equals(KLabel(m.attributesFor().apply(k.klabel()).<String>get("element").get()))) {
-                                            if (kapp.klist().size() != 2) {
-                                                throw KEMException.internalError("Unexpected arity of map element: " + kapp.klist().size(), kapp);
-                                            }
-                                            elements.put(kapp.klist().items().get(0), kapp.klist().items().get(1));
-                                        } else {
-                                            throw KEMException.internalError("Unexpected term in map, not a map element.", kapp);
-                                        }
-                                    }
-                                }
-                                KVariable map = newDotVariable();
-                                if (frame != null) {
-                                    state.add(KApply(KLabel("#match"), frame, elements.keySet().stream().reduce(map, (a1, a2) -> KApply(KLabel("_[_<-undef]"), a1, a2))));
-                                }
-                                for (Map.Entry<K, K> element : elements.entrySet()) {
-                                    state.add(KApply(KLabel("#match"), RewriteToTop.toLeft(element.getValue()), KApply(KLabel("Map:lookup"), map, element.getKey())));
-                                }
-                                if (lhsOf == null) {
-                                    return KRewrite(map, RewriteToTop.toRight(k));
-                                } else {
-                                    return map;
-                                }
-                            } else {
-                                return super.apply(k);
-                            }
-                        }
-                    } else {
-                        throw KEMException.internalError("Unsupported collection type: List", k);
-                    }
-                } else {
+                if(! att.contains(Attribute.ASSOCIATIVE_KEY)) {
                     return super.apply(k);
                 }
+                List<K> components = Assoc.flatten(k.klabel(), k.klist().items(), m);
+                checkIfList(att, k);
+                checkIfSet(att, k);
+                //TODO(dwightguth): differentiate Map and Bag
+                if(rhsOf != null) {
+                    return super.apply(k);
+                }
+                KVariable frame = null;
+                Map<K, K> elements = new LinkedHashMap<>();
+                for (K component : components) {
+                    if (component instanceof KVariable) {
+                        checkAssocMap(component, frame, k);
+                        frame = (KVariable) component;
+                    } else if (component instanceof KApply) {
+                        KApply kapp = (KApply) component;
+                        checkMapTerm(kapp, k);
+                        checkMapArity(kapp);
+                        List<K> kitems = kapp.klist().items();
+                        elements.put(kitems.get(0), kitems.get(1));
+                    }
+                    //FIXME: Shouldn't there be an else here???
+                }
+                KVariable map = newDotVariable();
+                if (frame != null) {
+                    addStateMatchLabel(frame, elements.keySet().stream().reduce(map, (a1, a2) -> KApply(KLabel("_[_<-undef]"), a1, a2)));
+                }
+                for (Map.Entry<K, K> element : elements.entrySet()) {
+                    addStateMatchLabel(RewriteToTop.toLeft(element.getValue()), KApply(KLabel("Map:lookup"), map, element.getKey()));
+                }
+                return (lhsOf == null ? KRewrite(map, RewriteToTop.toRight(k)) : map);
             }
 
             private K lhsOf;
@@ -169,11 +208,7 @@ public class ConvertDataStructureToLookup {
                 rhsOf = k;
                 K r = apply(k.right());
                 rhsOf = null;
-                if (l != k.left() || r != k.right()) {
-                    return KRewrite(l, r, k.att());
-                } else {
-                    return k;
-                }
+                return ((l != k.left() || r != k.right()) ? KRewrite(l, r, k.att()) : k);
             }
         }.apply(term);
     }
